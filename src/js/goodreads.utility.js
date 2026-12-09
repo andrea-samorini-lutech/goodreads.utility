@@ -4183,7 +4183,7 @@ HOMEPAGE
 			.append(
 				$('<div/>',{'class':'citazione-controlli','css':{'display':'flex','align-items':'center','justify-content':'space-between','gap':'6px','margin-top':'5px'}})
 				.append($('<button/>',{'type':'button','class':'citazione-precedente','text':'‹','title':'Citazione precedente','css':{'font-size':'16px','padding':'0 7px','cursor':'pointer'}}).on('click',function(e){e.preventDefault();e.stopPropagation();_mostraCitazione(citazioneIndice-1,true);}))
-				.append($('<a/>',{'href':'#','class':'autore-link','css':{'color':'red','text-decoration':'underline','cursor':'pointer','text-align':'right','flex':'1'}}).on('click',function(e){
+				.append($('<a/>',{'href':'#','class':'autore-link','css':{'color':'#a04436','text-decoration':'underline','cursor':'pointer','text-align':'right','flex':'1'}}).on('click',function(e){
 					e.preventDefault();e.stopPropagation();
 					if(_citazioniSelect){_citazioniSelect.remove();_citazioniSelect=null;}
 					var link=$(this), oldAuthor=_citazioniFlat[citazioneIndice].autore;
@@ -4232,7 +4232,7 @@ HOMEPAGE
 			version=$('<a/>',{
 				'href':		'https://github.com/asamorini/goodreads.utility/',
 				'target':	'_blank',
-				'style':'margin-left:5px;border-radius: 5px;padding: 2px 4px;color:#525050;font-weight: normal;'
+				'style':'margin-left:5px;border-radius: 5px;padding: 2px 4px;color:#a04436;font-weight: 600;'
 			})
 			.text(_VERSION);
 
