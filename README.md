@@ -173,4 +173,4 @@ npm install
 npm run build
 ```
 
-The build embeds `CITAZIONI.json` into `src/js/goodreads.utility.v2.6.5.js` and minifies the result to `dist/goodreads.utility.min.js`. Newlines in citation strings are preserved and rendered with `white-space: pre-line`.
+The build embeds `CITAZIONI.json` into `src/js/goodreads.utility.js` and minifies the result to `dist/goodreads.utility.min.js`. Newlines in citation strings are preserved and rendered with `white-space: pre-line`.
