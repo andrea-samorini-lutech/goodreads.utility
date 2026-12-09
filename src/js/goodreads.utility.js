@@ -1528,15 +1528,43 @@ non aggiungere se è già il book in corso
 /*TODO
 evidenziare eventuale libro che è la pagina attualmente aperta
 */
+											//Show comparable metadata below the edition title.
+											var titleLink=book.find('a.bookTitle').first(),
+												publisher,
+												year,
+												pages,
+												summary;
+											bookTitle=titleLink.text().trim();
+											pos=bookTitle.lastIndexOf('(');
+											bookFormat=pos===-1 ? '_NOT DEFINED_' : bookTitle.substring(pos+1).replace(')','');
+											bookData.find('>.dataRow').each(function(){
+												var row=$(this),
+													text=row.text().trim().replace(/\s+/g,' '),
+													publication=text.match(/^Published\s+(.+)$/i),
+													pageCount=text.match(/(?:^|,\s*)([\d,]+ pages?)$/i);
+												if (publication){
+													var publicationParts=publication[1].match(/^(?:(.*?)\s+)?by\s+(.+)$/i),
+														date=publicationParts ? publicationParts[1] || '' : publication[1],
+														publicationYear=date.match(/\b\d{4}\b/);
+													publisher=publicationParts && publicationParts[2];
+													year=publicationYear && publicationYear[0];
+													if (publisher || year){row.hide();}
+												}else if (pageCount){
+													pages=pageCount[1];
+													var otherDetails=text.slice(0,pageCount.index).trim();
+													if (!otherDetails || otherDetails===bookFormat){
+														row.hide();
+													}
+												}
+											});
+											summary=[publisher,year,bookFormat==='_NOT DEFINED_' ? '' : bookFormat,pages].filter(Boolean).join(' · ');
+											if (summary){
+												$('<div/>',{'text':summary,'style':'color:#51483e;font-size:13px;font-weight:600;margin:3px 0 5px;'}).insertAfter(titleLink);
+											}
+											bookData.find('.moreDetails').css({'color':'#655d53','font-size':'11px'});
+
 											//retrieve collection of "format for this edition"
 											if (_bookEditionsLanguage_FormatSelect!==null){
-												bookTitle=book.find('a.bookTitle').html();	//ex: "L'idiota (Paperback)" --> "Paperback"
-												pos=bookTitle.lastIndexOf('(');
-												if (pos===-1){
-													bookFormat='_NOT DEFINED_';
-												}else{
-													bookFormat=bookTitle.substring(pos+1).replace(')','');
-												}
 												if (_bookEditionsLanguage_Format.indexOf(bookFormat)===-1){
 													//add options to <select>
 													_bookEditionsLanguage_FormatSelect
