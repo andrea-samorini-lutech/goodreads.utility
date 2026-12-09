@@ -87,7 +87,7 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 (function($){
 	//-----------------   private methods   -----------------
 	var _logPrefix='GOODREADS UTILITY ',
-		_VERSION='2.6.5',
+		_VERSION='2.6.6',
 
 		_GOODREADS_VERSION_OLD='OLD',
 		_GOODREADS_VERSION_NEW_2023='NEW, January 2023',
@@ -786,14 +786,18 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			total:0,
 			totalSearched:0,
 			totalReplaced:0,
+			totalUnverified:0,
 			counterSearched:false,
 			counterReplace:false,
 			booksToReplace:[],
 			hideNotFound:false,
 			bookList:[]
 		},
-		_BLL_completeSearch=function(lang){
-			_BLLD.counterReplaced.html(_BLLD.totalReplaced+'\\'+_BLLD.totalSearched+' replaced');
+		_BLL_completeSearch=function(){
+			var totalNotFound=_BLLD.totalSearched-_BLLD.totalReplaced-_BLLD.totalUnverified;
+			_BLLD.counterReplaced.text(
+				_BLLD.totalReplaced+' replaced · '+totalNotFound+' not found · '+_BLLD.totalUnverified+' could not be checked'
+			);
 			//all books are searched
 			if (_BLLD.total===_BLLD.totalSearched){
 				_headerReplaceBook_Counters.find('.samoLoading').remove();	//remove loading image
@@ -803,6 +807,12 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			}
 			//launch next search
 			return _booksListLanguage_launchNextSearch();
+		},
+		_BLL_completeUnverifiedBook=function(book){
+			book.removeData('samoLangEdition').show();
+			_BLLD.totalSearched++;
+			_BLLD.totalUnverified++;
+			return _BLL_completeSearch();
 		},
 		//SHOW\HIDE BOOK NOT FOUND
 		_BLL_visibility=function(hide){
@@ -858,6 +868,7 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			_BLLD.total=0;
 			_BLLD.totalSearched=0;
 			_BLLD.totalReplaced=0;
+			_BLLD.totalUnverified=0;
 			_BLLD.counterSearched=$('<div/>').appendTo(_headerReplaceBook_Counters);
 			_BLLD.counterReplaced=$('<div/>',{'style':'color:red'}).appendTo(_headerReplaceBook_Counters);
 			_BLLD.booksToReplace=[];
@@ -1119,10 +1130,16 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 							if (bookAlreadyReplaced_Data[2]==='true'){
 								_BLLD.totalSearched++;
 								_BLLD.totalReplaced++;
-								_BLL_completeSearch();
 								return true;
 							}
 						}
+					}
+
+					if (!url){
+						book.removeData('samoLangEdition').show();
+						_BLLD.totalSearched++;
+						_BLLD.totalUnverified++;
+						return;
 					}
 
 					//SEARCH LANGUAGE EDITION FOR THIS BOOK
@@ -1142,12 +1159,11 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 					}
 				});
 			}
-			if (!_BLLD.total){return _BLL_completeSearch();}
+			if (!_BLLD.booksToReplace.length){return _BLL_completeSearch();}
 			//launch first search
-			for (var i=0;i<_BLLD.booksToReplace.length;i++){
+			var initialSearches=Math.min(CONCURRENT_BOOKS_IN_SEARCH,_BLLD.booksToReplace.length);
+			for (var i=0;i<initialSearches;i++){
 				_booksListLanguage_launchNextSearch();
-				CONCURRENT_BOOKS_IN_SEARCH--;
-				if (!CONCURRENT_BOOKS_IN_SEARCH){break;}
 			}
 		},
 		_booksListLanguage_launchNextSearch=function(){
@@ -1172,19 +1188,21 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 					var urlEditions=_book_GetAllEditionsLink($(data));
 					if (!urlEditions){
 						console.error('_booksListLanguage_getBookPage: Error getting url of allEditions',$(data));
-						return;
+						return _BLL_completeUnverifiedBook(book);
 					}
 						
 					//search first edition in language
 					return _bookEditionsLanguage(urlEditions,lang,{
 						returnFirstEdition:true,
 						bookToReplace:book,
-						callback:function(found,el,bookToReplace){
+						callback:function(found,el,bookToReplace,requestFailed){
 							/*Input parameters
 								found			= true if book edition was found
 								el				= DOM element of the book
 								bookToReplace	= jQuery element of the book to be replaced
+								requestFailed	= true if the editions page could not be checked
 							*/
+							if (requestFailed){return _BLL_completeUnverifiedBook(bookToReplace);}
 							var info,
 								link,linkUrl,
 								title,
@@ -1274,12 +1292,7 @@ descrizione libro
 
 				},error:function(data){
 					console.error(_logPrefix+'Error loading _booksListLanguage book',data);
-					_BLLD.totalSearched++;
-/*TODO
-se è andata in errore la ricerca (mancata connessione)
-_BLLD.counterReplaced.html(_BLLD.total+' italian books found');	//counter
-*/
-					_BLL_completeSearch();
+					_BLL_completeUnverifiedBook(book);
 				}
 			});
 		},
@@ -1326,10 +1339,9 @@ _BLLD.counterReplaced.html(_BLLD.total+' italian books found');	//counter
 						numPages=0,
 						NUMPAGES_MIN_FORMAT_DIFFERENT_FROM_AUDIOBOOK=40,
 						bookFormat,
-//						bookFromUrl=$('.BookActions__editActivityButton a').attr('href'),	//ex: "https://www.goodreads.com/review/edit/9705589" -> "9705589"
-						bookFromUrl=$('.MyReviewCard__row a, .WriteReviewCTA__reviewCTA a').attr('href'),	//ex: "https://www.goodreads.com/review/edit/9705589" -> "9705589"
-						bookFromId=bookFromUrl ? bookFromUrl.split('/') : [];
-						bookFromId=bookFromId[bookFromId.length-1];	//ex: "9705589"
+						authenticityToken,
+						canEditActivity=$('.BookActions__editActivityButton a[href*="/review/edit/"], .MyReviewCard__row a[href*="/review/edit/"], .WriteReviewCTA__reviewCTA a[href*="/review/edit/"]').length,
+						switchSelector='.editionActions a[data-method="post"][href^="/review/switch_edition/"]';
 
 					/*DEBUG
 					if (options.url.endsWith('book/show/59699821-maigret-e-l-uomo-della-panchina')){
@@ -1338,6 +1350,8 @@ _BLLD.counterReplaced.html(_BLLD.total+' italian books found');	//counter
 					*/
 					//remove loading image
 					if (!options || (options && !options.returnFirstEdition)){
+						authenticityToken=new DOMParser().parseFromString(data,'text/html')
+							.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 						results.find('.samoLoading').remove();
 					}
 					//search for book in language
@@ -1429,93 +1443,104 @@ the condition 40 pages is not perfect to check for audiobook
 											);
 
 											//adjust layout book
+											var switchUrl=book.find(switchSelector).attr('href');
 											book.find('.editionActions').remove();
 											book.find('.detailsLink').remove();
 											book.find('.leftAlignedImage').css({	//image
 												'float':		'left',
 												'margin-right':	'10px'
-											})
-											.append(
-												bookFromId ? 
-/*TODO
-non aggiungere se è già il book in corso
-*/
+											});
+											bookData.append(
+												switchUrl || canEditActivity ?
 													//SWITCH TO BOOK EDITION
 													$('<button/>',{
 														'type':		'button',
-														'class':	'Button Button--primary Button--small Button--block ',
-														'style':	'margin: 2px 0;'
-																	+'padding: 6px 0;'
-																	+'height: auto;'
-																	+'font-size: 10px;'
-																	+'line-height: 14px;'
-																	+'width: 50px;',
+													'class':	'samoEditionChange',
 													})
-													.html('Switch to')
+													.text('Change my edition')
 													.data('book-editions-reference-page',_bookEditionsLanguage_EditionsPage_Number)
 													.data('book-editions-reference-number',_bookEditionsLanguage_EditionsPage_Edition_Counter)
-													.data('edition-from-id',bookFromId)		//id book SWITCH FROM
 													.data('edition-to-url',book.find('a.bookTitle').attr('href'))	//url book SWITCH TO; ex: "9696480-casa-di-bambola"
 													.click(function(){
 														var button=$(this),
-															errorMessage=$('<div/>',{'style':'color: red;'})
-																		.html(
-																			'Unable to switch, please execute it manually:'
-																			+'<br>this edition is on the <a href="'+url+'">editions page '+button.data('bookEditionsReferencePage')+'</a>,'
-																			+'<br>at the '+button.data('bookEditionsReferenceNumber')+'° book edition'
-																		);
-														if (button.hasClass('disabled')){return;}
-														button
-														.addClass('disabled')
-														.attr('disabled','disabled');
-														//retrieve "authenticity_token"
+														editionDetails=button.closest('.elementList').find('.editionData'),
+													showError=function(reason){
+															button.removeClass('disabled').prop('disabled',false);
+															editionDetails.append(
+																$('<div/>',{'class':'samoEditionChangeError','role':'alert','style':'color:#a12727;'})
+																.text(reason+' Try again, or open ')
+																	.append($('<a/>',{
+																		'href':url,
+																		'text':'editions page '+button.data('bookEditionsReferencePage')
+																	}))
+																	.append(document.createTextNode(' and look for edition '+button.data('bookEditionsReferenceNumber')+'.'))
+															);
+														};
+													if (button.prop('disabled')){return;}
+													editionDetails.children('.samoEditionChangeError').remove();
+													button.addClass('disabled').prop('disabled',true);
+													var changeEdition=function(actionUrl,token){
+													if (!actionUrl){
+														showError('Goodreads did not provide a change action for this edition.');
+														return;
+													}
+													if (!token){
+														showError('Goodreads did not provide a token for the change.');
+														return;
+													}
 														$.ajax({
-															type:		'GET',
-															url:		'/user/edit?ref=nav_profile_settings',
-															data:		{},
-															success:function(data){	//ex:
-																var profilePage=$(data),
-																	authenticityToken=profilePage.find('input[name="authenticity_token"]').val(),	//ex: "rxxx7nA9xxxsurKW0ttlyuVNVPfj1D/xxxXwTtQxxx73fpikBj28ht68Dxxxvv8LyDZRocVd5ZCxxxyy1InnAxxx'
-																	bookFromId=button.data('editionFromId'),
-																	bookToUrl=button.data('editionToUrl'),
-																	bookToId=bookToUrl ? bookToUrl.split('/') : []
-																	bookToId=bookToId[bookToId.length-1];	//ex: "6585807"
-																if (authenticityToken){
-
-																	//"switch to book edition"
-																	$.ajax({
-																		type:		'POST',
-																		url:		'/review/switch_edition/'+bookFromId+'?book_id='+bookToId,
-																		contentType:'application/x-www-form-urlencoded;charset=UTF-8',
-																		data:{
-																			_method:			'post',
-																			authenticity_token:	authenticityToken
-																		},
-																		success:function(data){
-																			//redirect to switched book edition page
-																			self.location.href=bookToUrl;
-/*TODO
-																			try{
-																				data=JSON.parse(data);
-																			}catch(e){
-																				_logD('Error parsing data from server',true);
-																				return;
-																			}
-*/
-																		},error:function(data){
-																			console.error('SWITCH TO BOOK EDITION: unable to execute switch_edition',data);
-																			button.parents('.elementList').find('.editionData').append(errorMessage);
-																		}
-																	});
-																}else{
-																	console.error('SWITCH TO BOOK EDITION: unable to get authenticity_token',data);
-																	button.parents('.elementList').find('.editionData').append(errorMessage);
-																}
-															},error:function(data){
-																console.error('SWITCH TO BOOK EDITION: unable to get nav_profile_settings',data);
-																button.parents('.elementList').find('.editionData').append(errorMessage);
+															type: 'POST',
+															url: actionUrl,
+															data: {
+																_method: 'post',
+																authenticity_token: token
+															},
+															success:function(){
+																self.location.href=button.data('editionToUrl');
+															},
+															error:function(response){
+																console.error('SWITCH TO BOOK EDITION: request failed',response.status);
+															showError(response.status
+																? 'Goodreads rejected the change (HTTP '+response.status+').'
+																: 'The change request did not reach Goodreads.');
 															}
-														})
+														});
+													};
+													if (switchUrl && authenticityToken){
+														changeEdition(switchUrl,authenticityToken);
+														return;
+													}
+													// Some responses omit the native action or the CSRF metadata.
+													var editionsUrl=new URL(url,window.location.href),
+														targetPath=new URL(button.data('editionToUrl'),window.location.href).pathname;
+													editionsUrl.searchParams.set('expanded','true');
+													editionsUrl.searchParams.set('per_page','100');
+												fetch(editionsUrl,{
+													credentials:'same-origin',
+													headers:{Accept:'text/html'},
+													cache:'no-store'
+												}).then(function(response){
+													if (!response.ok){
+														throw new Error('Goodreads returned HTTP '+response.status+' for the editions page.');
+													}
+														return response.text();
+													}).then(function(html){
+														var page=new DOMParser().parseFromString(html,'text/html'),
+															edition=Array.from(page.querySelectorAll('.workEditions .elementList')).find(function(row){
+														var href=row.querySelector('a.bookTitle')?.getAttribute('href');
+														return href && new URL(href,editionsUrl).pathname===targetPath;
+															}),
+															action=edition?.querySelector(switchSelector)?.getAttribute('href'),
+														token=page.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+													if (!edition && !switchUrl){
+														showError('The selected edition was missing from the Goodreads response.');
+														return;
+													}
+													changeEdition(action || switchUrl,token || authenticityToken);
+												}).catch(function(error){
+													console.error('SWITCH TO BOOK EDITION: editions lookup failed',error.message);
+													showError('Could not reload the Goodreads editions page.');
+												});
 													})
 												:''
 											);
@@ -1528,15 +1553,43 @@ non aggiungere se è già il book in corso
 /*TODO
 evidenziare eventuale libro che è la pagina attualmente aperta
 */
+											//Show comparable metadata below the edition title.
+											var titleLink=book.find('a.bookTitle').first(),
+												publisher,
+												year,
+												pages,
+												summary;
+											bookTitle=titleLink.text().trim();
+											pos=bookTitle.lastIndexOf('(');
+											bookFormat=pos===-1 ? '_NOT DEFINED_' : bookTitle.substring(pos+1).replace(')','');
+											bookData.find('>.dataRow').each(function(){
+												var row=$(this),
+													text=row.text().trim().replace(/\s+/g,' '),
+													publication=text.match(/^Published\s+(.+)$/i),
+													pageCount=text.match(/(?:^|,\s*)([\d,]+ pages?)$/i);
+												if (publication){
+													var publicationParts=publication[1].match(/^(?:(.*?)\s+)?by\s+(.+)$/i),
+														date=publicationParts ? publicationParts[1] || '' : publication[1],
+														publicationYear=date.match(/\b\d{4}\b/);
+													publisher=publicationParts && publicationParts[2];
+													year=publicationYear && publicationYear[0];
+													if (publisher || year){row.hide();}
+												}else if (pageCount){
+													pages=pageCount[1];
+													var otherDetails=text.slice(0,pageCount.index).trim();
+													if (!otherDetails || otherDetails===bookFormat){
+														row.hide();
+													}
+												}
+											});
+											summary=[publisher,year,bookFormat==='_NOT DEFINED_' ? '' : bookFormat,pages].filter(Boolean).join(' · ');
+											if (summary){
+												$('<div/>',{'text':summary,'style':'color:#51483e;font-size:13px;font-weight:600;margin:3px 0 5px;'}).insertAfter(titleLink);
+											}
+											bookData.find('.moreDetails').css({'color':'#655d53','font-size':'11px'});
+
 											//retrieve collection of "format for this edition"
 											if (_bookEditionsLanguage_FormatSelect!==null){
-												bookTitle=book.find('a.bookTitle').html();	//ex: "L'idiota (Paperback)" --> "Paperback"
-												pos=bookTitle.lastIndexOf('(');
-												if (pos===-1){
-													bookFormat='_NOT DEFINED_';
-												}else{
-													bookFormat=bookTitle.substring(pos+1).replace(')','');
-												}
 												if (_bookEditionsLanguage_Format.indexOf(bookFormat)===-1){
 													//add options to <select>
 													_bookEditionsLanguage_FormatSelect
@@ -1583,35 +1636,23 @@ evidenziare eventuale libro che è la pagina attualmente aperta
 							_bookEditionsLanguage(nextPage.attr('href'),lang,options);
 						//no more book pages
 						}else{
-							if (options && options.returnFirstEdition && options.searchForNumPages){
+							if (options && options.returnFirstEdition){
 								options.callback(false,false,options.bookToReplace);
-							}else{
-								if (!_bookEditionLanguageFound){
-									if (options && options.returnFirstEdition){
-										options.callback(false,false,options.bookToReplace);
-									}else{
-										results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
-									}
-								}
-    						}
+							}else if (!_bookEditionLanguageFound){
+								results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
+							}
 						}
 					}else{
-						if (options && options.returnFirstEdition && options.searchForNumPages){
-							options.callback(false,false,options.bookToReplace);
-						}else{
-							if (!_bookEditionLanguageFound){
-								if (options && options.returnFirstEdition){
-									options.callback(false,false,options.bookToReplace);
-								}else{
-									results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
-								}
-							}
+						if (options && options.returnFirstEdition){
+							options.callback(false,false,options.bookToReplace,!booksList.length);
+						}else if (!_bookEditionLanguageFound){
+							results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
 						}
 					}
 				},error:function(data){
 					console.error(_logPrefix+'Error loading _bookEditionsLanguage',data);
 					if (options && options.returnFirstEdition){	//searching only for the first edition in language
-						options.callback(false,false,options.bookToReplace);
+						options.callback(false,false,options.bookToReplace,true);
 					}else{
 						if (!_bookEditionLanguageFound){
 							results.append($('<div/>',{'style':'color:red;'}).html('Error retrieving data'));
@@ -3863,7 +3904,7 @@ la libreria "read" si potrebbe spostare sopra a filtri years
 				right
 				.append(
 					$('<div/>',{'style':'font-weight:bold'})
-					.html('Find '+_languageButtonSpan+' Editions (of current book)')
+					.html('Find '+_languageButtonSpan+' editions of this book')
 				)
 				.append($('<small/>').html(_bookTitle.html()))
 				.append(_bookEditionsLanguage_FormatSelect);
@@ -3880,9 +3921,7 @@ la libreria "read" si potrebbe spostare sopra a filtri years
 						,'background-color':'#F4F1EA'
 					})
 					.click(function(){
-/*todo
-verifica di richiamo una volta sola, a meno che non vada in errore (es: per connessione interrotta)
-*/
+						if (_BLLD.totalSearched<_BLLD.total){return;}
 						_headerReplaceBook_Counters=results.empty().append(_imgLoading()).show('slow');
 						_booksListLanguage(_languageDesc);
 					})
@@ -3891,7 +3930,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 				right
 				.append(
 					$('<div/>',{'style':'font-weight:bold'})
-					.html('Replace books with '+_languageButtonSpan+' edition')
+					.html('Show '+_languageButtonSpan+' editions in this list')
 				)
 				.append(
 					$('<small/>')
@@ -3951,7 +3990,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 			}
 			return $('<div/>',{
 						'class':'samoOption gr-mediaBox',
-						'style':'border-bottom: 1px solid #D8D8D8;list-style-type: none;'+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'padding: 8px 15px;' : 'padding: 8px 0 0;')
+						'style':'border-bottom: 1px solid #ded7c9;list-style-type: none;'+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'padding: 12px 15px;' : 'padding: 12px 0;')
 					})
 					.append(left)
 					.append(right)
@@ -3962,7 +4001,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 		******   INITIALIZE   *****************************************************************************************
 		**************************************************************************************************************/
 		$(document).ready(function(){
-			var language=$('<select/>',{'id':'samoLang','style':'background: #ececb6;'}),
+			var language=$('<select/>',{'id':'samoLang','aria-label':'Edition language','style':'background: #fffdfa;padding: 4px 8px;font-size: inherit;max-width: 100%;'}),
 				menu,
 				MENU_CLASS_OPENED='dropdown__menu--show',
 				citazione,
@@ -3993,10 +4032,10 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 			if (_bookTitle.length){
 				_pageType=_PAGE_TYPE_BOOK;
 
-				//replace book
-				options.append(_menuOptionsButton('booksListLanguage'));
 				//search books editions in language
 				options.append(_menuOptionsButton('bookEditionsLanguage'));
+				//replace book
+				options.append(_menuOptionsButton('booksListLanguage'));
 
 			//PAGE "Goodreads Choice Awards"; ex: https://www.goodreads.com/choiceawards/best-books-2018
 			}else if (_body.prop('id')==='gcaLanding'){
@@ -4144,7 +4183,7 @@ HOMEPAGE
 			.append(
 				$('<div/>',{'class':'citazione-controlli','css':{'display':'flex','align-items':'center','justify-content':'space-between','gap':'6px','margin-top':'5px'}})
 				.append($('<button/>',{'type':'button','class':'citazione-precedente','text':'‹','title':'Citazione precedente','css':{'font-size':'16px','padding':'0 7px','cursor':'pointer'}}).on('click',function(e){e.preventDefault();e.stopPropagation();_mostraCitazione(citazioneIndice-1,true);}))
-				.append($('<a/>',{'href':'#','class':'autore-link','css':{'color':'red','text-decoration':'underline','cursor':'pointer','text-align':'right','flex':'1'}}).on('click',function(e){
+				.append($('<a/>',{'href':'#','class':'autore-link','css':{'color':'#a04436','text-decoration':'underline','cursor':'pointer','text-align':'right','flex':'1'}}).on('click',function(e){
 					e.preventDefault();e.stopPropagation();
 					if(_citazioniSelect){_citazioniSelect.remove();_citazioniSelect=null;}
 					var link=$(this), oldAuthor=_citazioniFlat[citazioneIndice].autore;
@@ -4193,21 +4232,15 @@ HOMEPAGE
 			version=$('<a/>',{
 				'href':		'https://github.com/asamorini/goodreads.utility/',
 				'target':	'_blank',
-				'style':'margin-left:5px;border-radius: 5px;padding: 2px 4px;color:#525050;font-weight: normal;'
+				'style':'margin-left:5px;border-radius: 5px;padding: 2px 4px;color:#a04436;font-weight: 600;'
 			})
-			.html(_VERSION)
-			.css({
-				'-moz-transition':		'all 1s ease-in',
-				'-webkit-transition':	'all 1s ease-in',
-				'-o-transition':		'all 1s ease-in',
-				'transition':			'all 1s ease-in'
-			});
+			.text(_VERSION);
 
 			//MENU
 			menu=$('<div/>',{
 				'class':_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'dropdown__menu dropdown__menu--notifications gr-box gr-box--withShadowLarge'
 																	: 'NotificationsTray'
-				,'style':'background: #e0e0c5;width:400px;max-width: calc(100vw - 46px);font-size: 12px;'	//max-width for mobile
+				,'style':'background:#faf7ef;width:400px;max-width:calc(100vw - 46px);max-height:calc(100vh - 72px);overflow-y:auto;font-size:14px;'
 			})
 			.append(
 				$('<section/>',{
@@ -4218,8 +4251,7 @@ HOMEPAGE
 				.append(
 					$('<div/>',{
 						'class':(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'siteHeader__dropdownHeading' : ''),
-						'style':'border-bottom: 1px solid #afa5a2;'
-								+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? '' : 'font-size: 12px;padding: 0px 0px 6px;')
+						'style':'border-bottom:1px solid #ded7c9;padding:12px 15px;'
 					})
 					.append(
 						$('<h3/>',{'class':'siteHeader__heading siteHeader__dropdownHeader'})
@@ -4227,11 +4259,19 @@ HOMEPAGE
 						.append(version)
 					)
 					.append(language)
-					.append(citazione)
 				)
 
 				//menu options
 				.append(options)
+				.append($('<footer/>',{'style':'padding:8px 15px;color:#51483e;font-size:13px;'}).append(citazione))
+				.append($('<style/>').text(
+						'#samoMenu :focus-visible { outline: 2px solid #4d5946; outline-offset: 2px; }'
+						+' #samoMenu .samoEditionChange {'
+						+' margin: 8px 0 2px; padding: 5px 10px; border: 1px solid #b9b5a8; border-radius: 6px;'
+						+' background: #faf7ef; color: #3c382f; font: inherit; font-weight: 600; cursor: pointer; }'
+						+' #samoMenu .samoEditionChange:enabled:hover { background: #eee8da; border-color: #8d8778; }'
+						+' #samoMenu .samoEditionChange:disabled { opacity: .6; cursor: wait; }'
+				))
 			);
 
 			//HEADER BUTTON MENU
@@ -4288,14 +4328,6 @@ HOMEPAGE
 //			_SELECTOR_OTHER_EDITIONS_ACTIONS='.otherEditionsActions a';	//OLD VERSION
 			_SELECTOR_OTHER_EDITIONS_ACTIONS='.MoreEditions .OverflowButton__desktop a';
 
-			//"version" highlight effect: START
-			setTimeout(function(){
-				version.css({'color':'red','font-weight':'bold','background':'#9cce88'});
-				//"version" highlight effect: END
-				setTimeout(function(){
-					version.css({'color':'#525050','font-weight':'normal','background':'inherit'});
-				},1500);
-			},1000);
 		});
 	
 	//-----------------   public methods   -----------------

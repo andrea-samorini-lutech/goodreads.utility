@@ -4,7 +4,7 @@ const { minify } = require("terser");
 
 (async function () {
   const root = path.resolve(__dirname, "..");
-  const sourcePath = path.join(root, "src/js/goodreads.utility.v2.6.5.js");
+  const sourcePath = path.join(root, "src/js/goodreads.utility.js");
   const dataPath = path.join(root, "src/js/CITAZIONI.json");
   const distPath = path.join(root, "dist/goodreads.utility.min.js");
   const source = fs.readFileSync(sourcePath, "utf8");
