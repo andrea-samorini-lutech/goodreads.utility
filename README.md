@@ -169,7 +169,7 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 The editable citation data is stored in `src/js/CITAZIONI.json`. To keep the JSON separate from the source while distributing one JavaScript file, install the development dependency and run:
 
 ```sh
-npm install
+npm ci
 npm run build
 ```
 
