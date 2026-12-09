@@ -786,14 +786,18 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			total:0,
 			totalSearched:0,
 			totalReplaced:0,
+			totalUnverified:0,
 			counterSearched:false,
 			counterReplace:false,
 			booksToReplace:[],
 			hideNotFound:false,
 			bookList:[]
 		},
-		_BLL_completeSearch=function(lang){
-			_BLLD.counterReplaced.html(_BLLD.totalReplaced+'\\'+_BLLD.totalSearched+' replaced');
+		_BLL_completeSearch=function(){
+			var totalNotFound=_BLLD.totalSearched-_BLLD.totalReplaced-_BLLD.totalUnverified;
+			_BLLD.counterReplaced.text(
+				_BLLD.totalReplaced+' replaced · '+totalNotFound+' not found · '+_BLLD.totalUnverified+' could not be checked'
+			);
 			//all books are searched
 			if (_BLLD.total===_BLLD.totalSearched){
 				_headerReplaceBook_Counters.find('.samoLoading').remove();	//remove loading image
@@ -803,6 +807,12 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			}
 			//launch next search
 			return _booksListLanguage_launchNextSearch();
+		},
+		_BLL_completeUnverifiedBook=function(book){
+			book.removeData('samoLangEdition').show();
+			_BLLD.totalSearched++;
+			_BLLD.totalUnverified++;
+			return _BLL_completeSearch();
 		},
 		//SHOW\HIDE BOOK NOT FOUND
 		_BLL_visibility=function(hide){
@@ -858,6 +868,7 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 			_BLLD.total=0;
 			_BLLD.totalSearched=0;
 			_BLLD.totalReplaced=0;
+			_BLLD.totalUnverified=0;
 			_BLLD.counterSearched=$('<div/>').appendTo(_headerReplaceBook_Counters);
 			_BLLD.counterReplaced=$('<div/>',{'style':'color:red'}).appendTo(_headerReplaceBook_Counters);
 			_BLLD.booksToReplace=[];
@@ -1119,10 +1130,16 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 							if (bookAlreadyReplaced_Data[2]==='true'){
 								_BLLD.totalSearched++;
 								_BLLD.totalReplaced++;
-								_BLL_completeSearch();
 								return true;
 							}
 						}
+					}
+
+					if (!url){
+						book.removeData('samoLangEdition').show();
+						_BLLD.totalSearched++;
+						_BLLD.totalUnverified++;
+						return;
 					}
 
 					//SEARCH LANGUAGE EDITION FOR THIS BOOK
@@ -1142,12 +1159,11 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 					}
 				});
 			}
-			if (!_BLLD.total){return _BLL_completeSearch();}
+			if (!_BLLD.booksToReplace.length){return _BLL_completeSearch();}
 			//launch first search
-			for (var i=0;i<_BLLD.booksToReplace.length;i++){
+			var initialSearches=Math.min(CONCURRENT_BOOKS_IN_SEARCH,_BLLD.booksToReplace.length);
+			for (var i=0;i<initialSearches;i++){
 				_booksListLanguage_launchNextSearch();
-				CONCURRENT_BOOKS_IN_SEARCH--;
-				if (!CONCURRENT_BOOKS_IN_SEARCH){break;}
 			}
 		},
 		_booksListLanguage_launchNextSearch=function(){
@@ -1172,19 +1188,21 @@ non è possibile sostituire immagine del vincitore, in quanto non è presente il
 					var urlEditions=_book_GetAllEditionsLink($(data));
 					if (!urlEditions){
 						console.error('_booksListLanguage_getBookPage: Error getting url of allEditions',$(data));
-						return;
+						return _BLL_completeUnverifiedBook(book);
 					}
 						
 					//search first edition in language
 					return _bookEditionsLanguage(urlEditions,lang,{
 						returnFirstEdition:true,
 						bookToReplace:book,
-						callback:function(found,el,bookToReplace){
+						callback:function(found,el,bookToReplace,requestFailed){
 							/*Input parameters
 								found			= true if book edition was found
 								el				= DOM element of the book
 								bookToReplace	= jQuery element of the book to be replaced
+								requestFailed	= true if the editions page could not be checked
 							*/
+							if (requestFailed){return _BLL_completeUnverifiedBook(bookToReplace);}
 							var info,
 								link,linkUrl,
 								title,
@@ -1274,12 +1292,7 @@ descrizione libro
 
 				},error:function(data){
 					console.error(_logPrefix+'Error loading _booksListLanguage book',data);
-					_BLLD.totalSearched++;
-/*TODO
-se è andata in errore la ricerca (mancata connessione)
-_BLLD.counterReplaced.html(_BLLD.total+' italian books found');	//counter
-*/
-					_BLL_completeSearch();
+					_BLL_completeUnverifiedBook(book);
 				}
 			});
 		},
@@ -1611,35 +1624,23 @@ evidenziare eventuale libro che è la pagina attualmente aperta
 							_bookEditionsLanguage(nextPage.attr('href'),lang,options);
 						//no more book pages
 						}else{
-							if (options && options.returnFirstEdition && options.searchForNumPages){
+							if (options && options.returnFirstEdition){
 								options.callback(false,false,options.bookToReplace);
-							}else{
-								if (!_bookEditionLanguageFound){
-									if (options && options.returnFirstEdition){
-										options.callback(false,false,options.bookToReplace);
-									}else{
-										results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
-									}
-								}
-    						}
+							}else if (!_bookEditionLanguageFound){
+								results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
+							}
 						}
 					}else{
-						if (options && options.returnFirstEdition && options.searchForNumPages){
-							options.callback(false,false,options.bookToReplace);
-						}else{
-							if (!_bookEditionLanguageFound){
-								if (options && options.returnFirstEdition){
-									options.callback(false,false,options.bookToReplace);
-								}else{
-									results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
-								}
-							}
+						if (options && options.returnFirstEdition){
+							options.callback(false,false,options.bookToReplace,!booksList.length);
+						}else if (!_bookEditionLanguageFound){
+							results.append($('<div/>',{'style':'color:red;'}).html('No editions found for '+lang));
 						}
 					}
 				},error:function(data){
 					console.error(_logPrefix+'Error loading _bookEditionsLanguage',data);
 					if (options && options.returnFirstEdition){	//searching only for the first edition in language
-						options.callback(false,false,options.bookToReplace);
+						options.callback(false,false,options.bookToReplace,true);
 					}else{
 						if (!_bookEditionLanguageFound){
 							results.append($('<div/>',{'style':'color:red;'}).html('Error retrieving data'));
@@ -3908,9 +3909,7 @@ la libreria "read" si potrebbe spostare sopra a filtri years
 						,'background-color':'#F4F1EA'
 					})
 					.click(function(){
-/*todo
-verifica di richiamo una volta sola, a meno che non vada in errore (es: per connessione interrotta)
-*/
+						if (_BLLD.totalSearched<_BLLD.total){return;}
 						_headerReplaceBook_Counters=results.empty().append(_imgLoading()).show('slow');
 						_booksListLanguage(_languageDesc);
 					})
