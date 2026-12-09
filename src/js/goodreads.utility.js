@@ -1339,10 +1339,9 @@ descrizione libro
 						numPages=0,
 						NUMPAGES_MIN_FORMAT_DIFFERENT_FROM_AUDIOBOOK=40,
 						bookFormat,
-//						bookFromUrl=$('.BookActions__editActivityButton a').attr('href'),	//ex: "https://www.goodreads.com/review/edit/9705589" -> "9705589"
-						bookFromUrl=$('.MyReviewCard__row a, .WriteReviewCTA__reviewCTA a').attr('href'),	//ex: "https://www.goodreads.com/review/edit/9705589" -> "9705589"
-						bookFromId=bookFromUrl ? bookFromUrl.split('/') : [];
-						bookFromId=bookFromId[bookFromId.length-1];	//ex: "9705589"
+						authenticityToken,
+						canEditActivity=$('.BookActions__editActivityButton a[href*="/review/edit/"], .MyReviewCard__row a[href*="/review/edit/"], .WriteReviewCTA__reviewCTA a[href*="/review/edit/"]').length,
+						switchSelector='.editionActions a[data-method="post"][href^="/review/switch_edition/"]';
 
 					/*DEBUG
 					if (options.url.endsWith('book/show/59699821-maigret-e-l-uomo-della-panchina')){
@@ -1351,6 +1350,8 @@ descrizione libro
 					*/
 					//remove loading image
 					if (!options || (options && !options.returnFirstEdition)){
+						authenticityToken=new DOMParser().parseFromString(data,'text/html')
+							.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 						results.find('.samoLoading').remove();
 					}
 					//search for book in language
@@ -1442,93 +1443,104 @@ the condition 40 pages is not perfect to check for audiobook
 											);
 
 											//adjust layout book
+											var switchUrl=book.find(switchSelector).attr('href');
 											book.find('.editionActions').remove();
 											book.find('.detailsLink').remove();
 											book.find('.leftAlignedImage').css({	//image
 												'float':		'left',
 												'margin-right':	'10px'
-											})
-											.append(
-												bookFromId ? 
-/*TODO
-non aggiungere se è già il book in corso
-*/
+											});
+											bookData.append(
+												switchUrl || canEditActivity ?
 													//SWITCH TO BOOK EDITION
 													$('<button/>',{
 														'type':		'button',
-														'class':	'Button Button--primary Button--small Button--block ',
-														'style':	'margin: 2px 0;'
-																	+'padding: 6px 0;'
-																	+'height: auto;'
-																	+'font-size: 10px;'
-																	+'line-height: 14px;'
-																	+'width: 50px;',
+													'class':	'samoEditionChange',
 													})
-													.html('Switch to')
+													.text('Change my edition')
 													.data('book-editions-reference-page',_bookEditionsLanguage_EditionsPage_Number)
 													.data('book-editions-reference-number',_bookEditionsLanguage_EditionsPage_Edition_Counter)
-													.data('edition-from-id',bookFromId)		//id book SWITCH FROM
 													.data('edition-to-url',book.find('a.bookTitle').attr('href'))	//url book SWITCH TO; ex: "9696480-casa-di-bambola"
 													.click(function(){
 														var button=$(this),
-															errorMessage=$('<div/>',{'style':'color: red;'})
-																		.html(
-																			'Unable to switch, please execute it manually:'
-																			+'<br>this edition is on the <a href="'+url+'">editions page '+button.data('bookEditionsReferencePage')+'</a>,'
-																			+'<br>at the '+button.data('bookEditionsReferenceNumber')+'° book edition'
-																		);
-														if (button.hasClass('disabled')){return;}
-														button
-														.addClass('disabled')
-														.attr('disabled','disabled');
-														//retrieve "authenticity_token"
+														editionDetails=button.closest('.elementList').find('.editionData'),
+													showError=function(reason){
+															button.removeClass('disabled').prop('disabled',false);
+															editionDetails.append(
+																$('<div/>',{'class':'samoEditionChangeError','role':'alert','style':'color:#a12727;'})
+																.text(reason+' Try again, or open ')
+																	.append($('<a/>',{
+																		'href':url,
+																		'text':'editions page '+button.data('bookEditionsReferencePage')
+																	}))
+																	.append(document.createTextNode(' and look for edition '+button.data('bookEditionsReferenceNumber')+'.'))
+															);
+														};
+													if (button.prop('disabled')){return;}
+													editionDetails.children('.samoEditionChangeError').remove();
+													button.addClass('disabled').prop('disabled',true);
+													var changeEdition=function(actionUrl,token){
+													if (!actionUrl){
+														showError('Goodreads did not provide a change action for this edition.');
+														return;
+													}
+													if (!token){
+														showError('Goodreads did not provide a token for the change.');
+														return;
+													}
 														$.ajax({
-															type:		'GET',
-															url:		'/user/edit?ref=nav_profile_settings',
-															data:		{},
-															success:function(data){	//ex:
-																var profilePage=$(data),
-																	authenticityToken=profilePage.find('input[name="authenticity_token"]').val(),	//ex: "rxxx7nA9xxxsurKW0ttlyuVNVPfj1D/xxxXwTtQxxx73fpikBj28ht68Dxxxvv8LyDZRocVd5ZCxxxyy1InnAxxx'
-																	bookFromId=button.data('editionFromId'),
-																	bookToUrl=button.data('editionToUrl'),
-																	bookToId=bookToUrl ? bookToUrl.split('/') : []
-																	bookToId=bookToId[bookToId.length-1];	//ex: "6585807"
-																if (authenticityToken){
-
-																	//"switch to book edition"
-																	$.ajax({
-																		type:		'POST',
-																		url:		'/review/switch_edition/'+bookFromId+'?book_id='+bookToId,
-																		contentType:'application/x-www-form-urlencoded;charset=UTF-8',
-																		data:{
-																			_method:			'post',
-																			authenticity_token:	authenticityToken
-																		},
-																		success:function(data){
-																			//redirect to switched book edition page
-																			self.location.href=bookToUrl;
-/*TODO
-																			try{
-																				data=JSON.parse(data);
-																			}catch(e){
-																				_logD('Error parsing data from server',true);
-																				return;
-																			}
-*/
-																		},error:function(data){
-																			console.error('SWITCH TO BOOK EDITION: unable to execute switch_edition',data);
-																			button.parents('.elementList').find('.editionData').append(errorMessage);
-																		}
-																	});
-																}else{
-																	console.error('SWITCH TO BOOK EDITION: unable to get authenticity_token',data);
-																	button.parents('.elementList').find('.editionData').append(errorMessage);
-																}
-															},error:function(data){
-																console.error('SWITCH TO BOOK EDITION: unable to get nav_profile_settings',data);
-																button.parents('.elementList').find('.editionData').append(errorMessage);
+															type: 'POST',
+															url: actionUrl,
+															data: {
+																_method: 'post',
+																authenticity_token: token
+															},
+															success:function(){
+																self.location.href=button.data('editionToUrl');
+															},
+															error:function(response){
+																console.error('SWITCH TO BOOK EDITION: request failed',response.status);
+															showError(response.status
+																? 'Goodreads rejected the change (HTTP '+response.status+').'
+																: 'The change request did not reach Goodreads.');
 															}
-														})
+														});
+													};
+													if (switchUrl && authenticityToken){
+														changeEdition(switchUrl,authenticityToken);
+														return;
+													}
+													// Some responses omit the native action or the CSRF metadata.
+													var editionsUrl=new URL(url,window.location.href),
+														targetPath=new URL(button.data('editionToUrl'),window.location.href).pathname;
+													editionsUrl.searchParams.set('expanded','true');
+													editionsUrl.searchParams.set('per_page','100');
+												fetch(editionsUrl,{
+													credentials:'same-origin',
+													headers:{Accept:'text/html'},
+													cache:'no-store'
+												}).then(function(response){
+													if (!response.ok){
+														throw new Error('Goodreads returned HTTP '+response.status+' for the editions page.');
+													}
+														return response.text();
+													}).then(function(html){
+														var page=new DOMParser().parseFromString(html,'text/html'),
+															edition=Array.from(page.querySelectorAll('.workEditions .elementList')).find(function(row){
+														var href=row.querySelector('a.bookTitle')?.getAttribute('href');
+														return href && new URL(href,editionsUrl).pathname===targetPath;
+															}),
+															action=edition?.querySelector(switchSelector)?.getAttribute('href'),
+														token=page.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+													if (!edition && !switchUrl){
+														showError('The selected edition was missing from the Goodreads response.');
+														return;
+													}
+													changeEdition(action || switchUrl,token || authenticityToken);
+												}).catch(function(error){
+													console.error('SWITCH TO BOOK EDITION: editions lookup failed',error.message);
+													showError('Could not reload the Goodreads editions page.');
+												});
 													})
 												:''
 											);
@@ -4253,7 +4265,12 @@ HOMEPAGE
 				.append(options)
 				.append($('<footer/>',{'style':'padding:8px 15px;color:#51483e;font-size:13px;'}).append(citazione))
 				.append($('<style/>').text(
-					'#samoMenu :focus-visible { outline: 2px solid #4d5946; outline-offset: 2px; }'
+						'#samoMenu :focus-visible { outline: 2px solid #4d5946; outline-offset: 2px; }'
+						+' #samoMenu .samoEditionChange {'
+						+' margin: 8px 0 2px; padding: 5px 10px; border: 1px solid #b9b5a8; border-radius: 6px;'
+						+' background: #faf7ef; color: #3c382f; font: inherit; font-weight: 600; cursor: pointer; }'
+						+' #samoMenu .samoEditionChange:enabled:hover { background: #eee8da; border-color: #8d8778; }'
+						+' #samoMenu .samoEditionChange:disabled { opacity: .6; cursor: wait; }'
 				))
 			);
 
