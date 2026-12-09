@@ -1,4 +1,4 @@
-# :books: "SAMO" Goodreads Utility (version 2.6.5)
+# :books: "SAMO" Goodreads Utility (version 2.6.6)
 Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 
 ## Table of contents
@@ -142,6 +142,7 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 | 2025.01.14  | 2.6.3 | Bookshelves viewer (improvement on substitution of num.pages from other editions for audiobook\undedined pages)
 | 2026.10.24  | 2.6.4 | Bookshelves viewer (support for decimal ratings, rounded down to the lower integer)
 | 2026.10.25  | 2.6.5 | Citations (alphabetical order, sequential navigation, cookie persistence, author selector and expandable list; JSON embedded in minified distribution)
+| 2026.12.09  | 2.6.6 | Improved menu and edition result readability, kept searches running after individual failures, and restored the existing edition switch on the current Goodreads layout with retry after errors |
 ***
 
 

@@ -87,7 +87,7 @@ samoGoodreadsScript('https://code.jquery.com/jquery-2.2.4.min.js',function(){
 (function($){
 	//-----------------   private methods   -----------------
 	var _logPrefix='GOODREADS UTILITY ',
-		_VERSION='2.6.5',
+		_VERSION='2.6.6',
 
 		_GOODREADS_VERSION_OLD='OLD',
 		_GOODREADS_VERSION_NEW_2023='NEW, January 2023',
