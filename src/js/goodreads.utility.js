@@ -3863,7 +3863,7 @@ la libreria "read" si potrebbe spostare sopra a filtri years
 				right
 				.append(
 					$('<div/>',{'style':'font-weight:bold'})
-					.html('Find '+_languageButtonSpan+' Editions (of current book)')
+					.html('Find '+_languageButtonSpan+' editions of this book')
 				)
 				.append($('<small/>').html(_bookTitle.html()))
 				.append(_bookEditionsLanguage_FormatSelect);
@@ -3891,7 +3891,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 				right
 				.append(
 					$('<div/>',{'style':'font-weight:bold'})
-					.html('Replace books with '+_languageButtonSpan+' edition')
+					.html('Show '+_languageButtonSpan+' editions in this list')
 				)
 				.append(
 					$('<small/>')
@@ -3951,7 +3951,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 			}
 			return $('<div/>',{
 						'class':'samoOption gr-mediaBox',
-						'style':'border-bottom: 1px solid #D8D8D8;list-style-type: none;'+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'padding: 8px 15px;' : 'padding: 8px 0 0;')
+						'style':'border-bottom: 1px solid #ded7c9;list-style-type: none;'+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'padding: 12px 15px;' : 'padding: 12px 0;')
 					})
 					.append(left)
 					.append(right)
@@ -3962,7 +3962,7 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 		******   INITIALIZE   *****************************************************************************************
 		**************************************************************************************************************/
 		$(document).ready(function(){
-			var language=$('<select/>',{'id':'samoLang','style':'background: #ececb6;'}),
+			var language=$('<select/>',{'id':'samoLang','aria-label':'Edition language','style':'background: #fffdfa;padding: 4px 8px;font-size: inherit;max-width: 100%;'}),
 				menu,
 				MENU_CLASS_OPENED='dropdown__menu--show',
 				citazione,
@@ -3993,10 +3993,10 @@ verifica di richiamo una volta sola, a meno che non vada in errore (es: per conn
 			if (_bookTitle.length){
 				_pageType=_PAGE_TYPE_BOOK;
 
-				//replace book
-				options.append(_menuOptionsButton('booksListLanguage'));
 				//search books editions in language
 				options.append(_menuOptionsButton('bookEditionsLanguage'));
+				//replace book
+				options.append(_menuOptionsButton('booksListLanguage'));
 
 			//PAGE "Goodreads Choice Awards"; ex: https://www.goodreads.com/choiceawards/best-books-2018
 			}else if (_body.prop('id')==='gcaLanding'){
@@ -4195,19 +4195,13 @@ HOMEPAGE
 				'target':	'_blank',
 				'style':'margin-left:5px;border-radius: 5px;padding: 2px 4px;color:#525050;font-weight: normal;'
 			})
-			.html(_VERSION)
-			.css({
-				'-moz-transition':		'all 1s ease-in',
-				'-webkit-transition':	'all 1s ease-in',
-				'-o-transition':		'all 1s ease-in',
-				'transition':			'all 1s ease-in'
-			});
+			.text(_VERSION);
 
 			//MENU
 			menu=$('<div/>',{
 				'class':_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'dropdown__menu dropdown__menu--notifications gr-box gr-box--withShadowLarge'
 																	: 'NotificationsTray'
-				,'style':'background: #e0e0c5;width:400px;max-width: calc(100vw - 46px);font-size: 12px;'	//max-width for mobile
+				,'style':'background:#faf7ef;width:400px;max-width:calc(100vw - 46px);max-height:calc(100vh - 72px);overflow-y:auto;font-size:14px;'
 			})
 			.append(
 				$('<section/>',{
@@ -4218,8 +4212,7 @@ HOMEPAGE
 				.append(
 					$('<div/>',{
 						'class':(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? 'siteHeader__dropdownHeading' : ''),
-						'style':'border-bottom: 1px solid #afa5a2;'
-								+(_GOODREADS_VERSION===_GOODREADS_VERSION_OLD ? '' : 'font-size: 12px;padding: 0px 0px 6px;')
+						'style':'border-bottom:1px solid #ded7c9;padding:12px 15px;'
 					})
 					.append(
 						$('<h3/>',{'class':'siteHeader__heading siteHeader__dropdownHeader'})
@@ -4227,11 +4220,14 @@ HOMEPAGE
 						.append(version)
 					)
 					.append(language)
-					.append(citazione)
 				)
 
 				//menu options
 				.append(options)
+				.append($('<footer/>',{'style':'padding:8px 15px;color:#51483e;font-size:13px;'}).append(citazione))
+				.append($('<style/>').text(
+					'#samoMenu :focus-visible { outline: 2px solid #4d5946; outline-offset: 2px; }'
+				))
 			);
 
 			//HEADER BUTTON MENU
@@ -4288,14 +4284,6 @@ HOMEPAGE
 //			_SELECTOR_OTHER_EDITIONS_ACTIONS='.otherEditionsActions a';	//OLD VERSION
 			_SELECTOR_OTHER_EDITIONS_ACTIONS='.MoreEditions .OverflowButton__desktop a';
 
-			//"version" highlight effect: START
-			setTimeout(function(){
-				version.css({'color':'red','font-weight':'bold','background':'#9cce88'});
-				//"version" highlight effect: END
-				setTimeout(function(){
-					version.css({'color':'#525050','font-weight':'normal','background':'inherit'});
-				},1500);
-			},1000);
 		});
 	
 	//-----------------   public methods   -----------------
