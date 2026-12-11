@@ -90,7 +90,8 @@ var samoGoodreadsUtility={
       wass:  'Asia meridionale',
       wasse: 'Asia sud-orientale',
       we:    'Europa',
-      wo:    'Oceania'
+      wo:    'Oceania',
+      wp:    'Poli'
     },
 	columns:{
 		read:[
