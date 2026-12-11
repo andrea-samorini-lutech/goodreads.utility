@@ -1,4 +1,4 @@
-# :books: "SAMO" Goodreads Utility (version 2.6.5)
+# :books: "SAMO" Goodreads Utility (version 3.0.0)
 Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 
 ## Table of contents
@@ -55,22 +55,33 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
    * Book page - [show demo video](https://drive.google.com/file/d/195L3h-2IUKZvvmSYr9Rgv0NvJjuIEzmf/view?usp=drivesdk)
       * "Books by *author*" books list
       * "Readers also enjoyed" books list
+   * Genres pages (Genres, specific genre; ex: https://www.goodreads.com/genres/art)
+   * Shelf page (ex: https://www.goodreads.com/shelf/show/art-books-monographs)
+   * a red icon marks the replaced books (it is reset if you start a new replacement, ex: with another language)
 * **Book page: search for editions of specific language**
    [show demo video](https://drive.google.com/file/d/1eUy29y-AGs1crugvBVDqOJhs5oI4orGh/view?usp=drivesdk)
    * when you are on a BOOK page, you can find list of specific language editions
          ![Search for Italian editions](docs/images/menu.bookPage.01.searchItalianEditions.png)
+   * editions can be sorted by year (newest\oldest) and publisher, or kept in goodreads order, and filtered by format
 * **My Books page: bookshelves viewer**
    * when you are on MY BOOKS page, you can navigate, search and filter those shelves (by years\stars\num.pages\shelves\authors; after first data calculation, all filter you apply are on your browser)
       * Read: useful for statistics [show demo video](https://drive.google.com/file/d/19_iBt2VVuVb1bSngm6yp9PFu-iUKEoca/view?usp=drivesdk)
       * Want to Read: useful to choose the next book to read [show demo video](https://drive.google.com/file/d/1FlhaRMgYX2ZnGt2fU9CUuzwCPQD74Xj3/view?usp=drivesdk)
+      * checkbox *"num pages" not available -> search on other editions*: for audiobooks (edition format *Audible Audio\Audiobook\Audio CD\Audio Cassette\MP3 CD*, where goodreads stores hours instead of pages) and books without num.pages, the num.pages are taken from the most popular Italian edition (*Paperback\Hardcover* preferred, otherwise another non-audio edition); if no edition is found, audiobook pages are estimated as hours x 25
+         * the requests to goodreads are limited (default 100 per minute) to avoid the goodreads bot protection; if goodreads blocks the requests anyway, the search is paused and automatically resumed
+         * the limit can be changed in the bookmarklet configuration, ex: `samoGoodreadsUtility={'lang':'ita','shelvesViewer':{'maxRequestsPerMinute':200}}`
+      * shelves are shown as a tree: shelves with the same prefix (letters before the first "_" or "-", ex: *g_art*, *g_biography*) are grouped in a collapsible group, with the number of distinct books; groups with different prefixes starting with the same letter have sub-groups (ex: *w* -> *waf-algeria*, *we-francia*)
+         * group names can be customized in the bookmarklet configuration, ex: `samoGoodreadsUtility={'lang':'ita','shelvesViewer':{'shelvesTreeLabels':{'g':'GENRE','w':'WORLD','waf':'Africa'}}}`
+         * the tree view can be disabled with `'shelvesTree':false`
+      * books list: click on a column header to sort books (click again to reverse the order)
+      * books list: move the mouse over a cover to see a bigger image and the book info
+* **Menu**
+   * near the title, the version number opens the [Versions history](#versions), and the **?** button opens this documentation
 ***
 
 
 # <a name="utilitiesnext">:soon: Next features</a>
 * book page-search language editions
-   * sort
-      * default by year\publisher
-      * possibility to change by year
    * language
       * possibility to include editions without language defined (checkbox, default included, they must be evidenced in some way)
 * Books list: replace books to the corresponding edition of specific language
@@ -79,35 +90,15 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
       * New Releases
       * other user bookshelves
       * Books similar to ... page (link "Readers also enjoyed" of book page)
-      * Favorite genres
-      * Favorite genres\Shelf; example: https://www.goodreads.com/shelf/show/art-books-monographs
    * replacing info
       * book description not already replaced
       * tooltip info replacement also in Choice awards
       * image has poor quality on "Choice awards" and "Recommendations" with View mode=cover
-      * red icon for previously replaced book must be resetted if we change language and start another replacement
-* help link on menu
 * reviews
    * filter to show only italian ones
-* bookshelves viewer
-   * bookshelves list
-      * tree representation\aggregation, ex for my library
-         * g-Genre 999
-            * Art 150
-            * Assay 159
-            * Biography 263
-            * ...
-         * w-World 999
-            * Africa 67
-               * Algeria 23
-               * ...
-   * books list
-      * books column: click to sort
-      * add tooltipTrigger on hover book thumbnail like in original list
 * citations (inside "SAMO Goodreads utility" menù)
    * from public site's citations
       * in language (defined in "SAMO Goodreads utility" installation language)
-   * button to refresh\load another one
 ***
 
 
@@ -142,6 +133,11 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 | 2025.01.14  | 2.6.3 | Bookshelves viewer (improvement on substitution of num.pages from other editions for audiobook\undedined pages)
 | 2026.10.24  | 2.6.4 | Bookshelves viewer (support for decimal ratings, rounded down to the lower integer)
 | 2026.10.25  | 2.6.5 | Citations (alphabetical order, sequential navigation, cookie persistence, author selector and expandable list; JSON embedded in minified distribution)
+| 2026.12.11  | 3.0.0 | Bookshelves viewer (num.pages on other editions: audiobooks detected by edition format, also without "f_audiobook" shelf; only 1 request per book, using the editions page filtered by language; Paperback\Hardcover editions preferred; pages with thousands separator; max requests per minute, with automatic pause\resume when goodreads blocks requests)
+| | | Bookshelves viewer (shelves tree view with collapsible groups; sort books by clicking on column header; tooltip with bigger cover and book info)
+| | | Book page (Find Italian[other languages] Editions -> sort by year\publisher)
+| | | Replace books on list to specific language (on page *Shelf*; red icon reset on new replacement)
+| | | Menu (version number opens versions history, "?" button opens documentation)
 ***
 
 
@@ -152,25 +148,4 @@ Bookmarklet that add some utilities to Goodreads site https://www.goodreads.com/
 
 
 # <a name="devarea">:construction: Developers area</a>
-* GITHUB better organization
-   * beautify *readme* https://help.github.com/articles/basic-writing-and-formatting-syntax/
-   * create a "how it works" documentation
-   * italian documentation version too
-   * demo video: reduce size and upload on github (max 25mb limit)
-* code improvements, next steps
-   * externalize citations in separate file
-   * intenazionalization messages and labels
-   * create a Chrome extension
-   * write ES6 code
-
-
-## Build (developers)
-
-The editable citation data is stored in `src/js/CITAZIONI.json`. To keep the JSON separate from the source while distributing one JavaScript file, install the development dependency and run:
-
-```sh
-npm install
-npm run build
-```
-
-The build embeds `CITAZIONI.json` into `src/js/goodreads.utility.v2.6.5.js` and minifies the result to `dist/goodreads.utility.min.js`. Newlines in citation strings are preserved and rendered with `white-space: pre-line`.
+See [DEVELOPERS.md](DEVELOPERS.md) (source files, build, next steps).

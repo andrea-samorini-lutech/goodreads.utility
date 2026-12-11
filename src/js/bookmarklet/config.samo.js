@@ -69,6 +69,29 @@ var samoGoodreadsUtility={
       'to-read':{s:'',c:'',e:''}
     },
     filterNumPages:[100,200,400,1000],
+    shelvesTreeLabels:{    //names of shelves groups (tree view); key = shelf prefix (letters before the first "_" or "-")
+      a:     'DA LEGGERE',
+      b:     'BIBLIOTECA',
+      f:     'FORMATO',
+      g:     'GENERE',
+      h:     'STORICO \\ TEMA \\ WAR',
+      htemp: 'TEMP',
+      p:     'EDITORE',
+      t:     'OTHER',
+      y:     'PERIODO',
+      w:     'WORLD',
+      waf:   'Africa',
+      wamc:  'America centrale',
+      wamn:  'America del nord',
+      wams:  'America del sud',
+      wasc:  'Asia centrale',
+      wase:  'Asia orientale',
+      waso:  'Asia occidentale',
+      wass:  'Asia meridionale',
+      wasse: 'Asia sud-orientale',
+      we:    'Europa',
+      wo:    'Oceania'
+    },
 	columns:{
 		read:[
 //			'asin'
